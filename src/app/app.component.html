@@ -1,0 +1,137 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">₹</span><span>SplitWise</span></div>
+    <p class="nav-label">WORKSPACE</p>
+    <nav>
+      <button *ngFor="let item of menu"
+        [class.active]="page === item.id"
+        (click)="page = item.id">
+        <span class="nav-icon">{{ item.icon }}</span>{{ item.name }}
+      </button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="help-icon">?</div>
+      <div><strong>Need help?</strong><small>Manage shared costs easily.</small></div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">PERSONAL FINANCE / GROUPS</div>
+        <h1>{{ pageTitle }}</h1>
+        <p class="subtitle">Keep every shared expense clear and organized.</p>
+      </div>
+      <div class="user-chip"><span class="user-avatar">M</span><span><strong>Milan</strong><small>Group admin</small></span></div>
+    </header>
+
+    <section *ngIf="page === 'dashboard'">
+      <div class="stats-grid">
+        <article class="stat-card">
+          <div class="stat-top"><span>Total expenses</span><span class="stat-icon blue-icon">₹</span></div>
+          <strong>{{ formatCurrency(totalExpense) }}</strong><small>Across all transactions</small>
+        </article>
+        <article class="stat-card">
+          <div class="stat-top"><span>Group members</span><span class="stat-icon green-icon">♙</span></div>
+          <strong>{{ members.length }}</strong><small>People in this group</small>
+        </article>
+        <article class="stat-card">
+          <div class="stat-top"><span>Transactions</span><span class="stat-icon purple-icon">▤</span></div>
+          <strong>{{ expenses.length }}</strong><small>Expenses recorded</small>
+        </article>
+        <article class="stat-card">
+          <div class="stat-top"><span>Average expense</span><span class="stat-icon orange-icon">⌁</span></div>
+          <strong>{{ formatCurrency(averageExpense) }}</strong><small>Per transaction</small>
+        </article>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="panel">
+          <div class="panel-heading"><div><h2>Add an expense</h2><p>Record a payment and split it with the group.</p></div><span class="heading-icon">＋</span></div>
+          <form (ngSubmit)="addExpense()">
+            <label for="expenseTitle">Expense name</label>
+            <input id="expenseTitle" name="expenseTitle" [(ngModel)]="expenseTitle" placeholder="e.g. Dinner, groceries, taxi" required>
+            <div class="form-two">
+              <div><label for="amount">Amount (₹)</label><input id="amount" name="amount" type="number" min="0.01" step="0.01" [(ngModel)]="expenseAmount" placeholder="0.00" required></div>
+              <div><label for="paidBy">Paid by</label><select id="paidBy" name="paidBy" [(ngModel)]="paidBy" required><option [ngValue]="null" disabled>Select member</option><option *ngFor="let member of members" [ngValue]="member.id">{{ member.name }}</option></select></div>
+            </div>
+            <label>Split between</label>
+            <div class="member-select">
+              <label class="member-option" *ngFor="let member of members">
+                <input type="checkbox" [checked]="selectedMembers.includes(member.id)" (change)="toggleMember(member.id, $any($event.target).checked)">
+                <span class="mini-avatar">{{ member.name.charAt(0).toUpperCase() }}</span>{{ member.name }}
+              </label>
+            </div>
+            <button class="primary-button" type="submit">＋ Add expense</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading"><div><h2>Recent activity</h2><p>Your latest group transactions.</p></div><button class="text-button" (click)="page = 'history'">View all →</button></div>
+          <div *ngIf="expenses.length === 0" class="empty-state"><span>▤</span><strong>No expenses yet</strong><p>Add your first shared expense to see it here.</p></div>
+          <div class="activity-list" *ngIf="expenses.length > 0">
+            <div class="activity-item" *ngFor="let expense of expenses.slice(0, 6)">
+              <div class="activity-symbol">{{ expense.title.charAt(0).toUpperCase() }}</div>
+              <div class="activity-info"><strong>{{ expense.title }}</strong><small>Paid by {{ getMemberName(expense.paidBy) }} · {{ expense.date }}</small></div>
+              <div class="activity-amount"><strong>{{ formatCurrency(expense.amount) }}</strong><button (click)="deleteExpense(expense.id)" class="delete-link">Delete</button></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section *ngIf="page === 'members'" class="panel page-panel">
+      <div class="panel-heading"><div><h2>Group members</h2><p>Add or manage people who share expenses.</p></div></div>
+      <form class="add-member-form" (ngSubmit)="addMember()">
+        <input name="newMember" [(ngModel)]="newMember" placeholder="Enter member name" required>
+        <button class="primary-button" type="submit">＋ Add member</button>
+      </form>
+      <div class="member-list">
+        <div class="member-line" *ngFor="let member of members">
+          <div class="member-person"><span class="person-avatar">{{ member.name.charAt(0).toUpperCase() }}</span><div><strong>{{ member.name }}</strong><small>Group participant</small></div></div>
+          <div class="member-actions"><strong>{{ formatCurrency(getBalance(member.id)) }}</strong><button class="delete-button" (click)="deleteMember(member.id)">Remove</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section *ngIf="page === 'balances'" class="panel page-panel">
+      <div class="panel-heading"><div><h2>Balances</h2><p>See who should receive money and who owes money.</p></div></div>
+      <div class="notice">A positive balance means this member should receive money. A negative balance means this member owes money.</div>
+      <div class="balance-list">
+        <div class="balance-line" *ngFor="let member of members">
+          <div class="member-person"><span class="person-avatar">{{ member.name.charAt(0).toUpperCase() }}</span><strong>{{ member.name }}</strong></div>
+          <strong [class.positive]="getBalance(member.id) > 0.005" [class.negative]="getBalance(member.id) < -0.005" [class.neutral]="getBalance(member.id) >= -0.005 && getBalance(member.id) <= 0.005">{{ formatCurrency(getBalance(member.id)) }}</strong>
+        </div>
+      </div>
+      <p class="balance-footnote">Balances are calculated from the expenses and selected split participants.</p>
+    </section>
+
+    <section *ngIf="page === 'history'" class="panel page-panel">
+      <div class="panel-heading"><div><h2>Expense history</h2><p>All transactions recorded for this group.</p></div><span class="count-pill">{{ expenses.length }} records</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Expense</th><th>Paid by</th><th>Split members</th><th>Date</th><th>Amount</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let expense of expenses">
+              <td><strong>{{ expense.title }}</strong></td>
+              <td>{{ getMemberName(expense.paidBy) }}</td>
+              <td>{{ expense.splitBetween.length }} people</td>
+              <td>{{ expense.date }}</td>
+              <td><strong>{{ formatCurrency(expense.amount) }}</strong></td>
+              <td><button class="delete-link" (click)="deleteExpense(expense.id)">Delete</button></td>
+            </tr>
+            <tr *ngIf="expenses.length === 0"><td colspan="6" class="empty-table">No transactions to display.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section *ngIf="page === 'profile'" class="panel profile-panel">
+      <span class="profile-avatar">M</span><h2>Milan</h2><p class="subtitle">Group administrator</p>
+      <div class="profile-details"><div><span>Project</span><strong>Shared Expense Splitter</strong></div><div><span>Framework</span><strong>Angular</strong></div><div><span>Data storage</span><strong>Browser LocalStorage</strong></div><div><span>Group members</span><strong>{{ members.length }}</strong></div></div>
+      <button class="secondary-button" (click)="resetDemoData()">Reset demo data</button>
+    </section>
+
+    <footer>© 2026 Shared Expense Splitter <span>Built with Angular</span></footer>
+  </main>
+</div>
